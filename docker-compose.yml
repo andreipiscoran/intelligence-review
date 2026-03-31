@@ -1,0 +1,33 @@
+services:
+  # Ollama LLM server — serves llama3.2:1b for review extraction
+  ollama:
+    image: ollama/ollama:latest
+    container_name: review-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama   # Persists downloaded models across restarts
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:11434/api/tags > /dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 60
+      start_period: 120s
+
+  # Review Intelligence API
+  app:
+    build: .
+    container_name: review-intelligence-app
+    ports:
+      - "8000:8000"
+    depends_on:
+      ollama:
+        condition: service_started
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - REVIEWS_FILE=/app/data/reviews.txt
+    volumes:
+      - ./data:/app/data            # Mount the reviews file from the host
+
+volumes:
+  ollama_data:
